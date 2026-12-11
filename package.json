@@ -1,0 +1,63 @@
+{
+  "name": "hivequs",
+  "version": "1.0.0",
+  "description": "Zero-backend, drop-in Hive blockchain comment Web Component",
+  "type": "module",
+  "license": "MIT",
+  "author": "Steve (Fire Wisp)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mptfire/hivequs.git"
+  },
+  "homepage": "https://github.com/mptfire/hivequs#readme",
+  "bugs": "https://github.com/mptfire/hivequs/issues",
+  "exports": {
+    ".": {
+      "import": "./dist/hivequs.es.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "bin": {
+    "hivequs-sync": "./dist/cli/hivequs-sync.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsx scripts/build.ts && npm run build:cli && npm run build:dts",
+    "build:cli": "tsc -p tsconfig.cli.json",
+    "build:dts": "tsc -p tsconfig.dts.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src cli test",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "e2e:install": "playwright install chromium firefox webkit",
+    "sync": "tsx cli/hivequs-sync.ts",
+    "deploy:sync": "bash scripts/deploy-sync.sh",
+    "export:public": "bash scripts/public-export.sh"
+  },
+  "dependencies": {
+    "preact": "^10.26.4"
+  },
+  "optionalDependencies": {
+    "@hiveio/beekeeper": "^1.28.4",
+    "@hiveio/wax": "^2.0.2",
+    "@hiveio/wax-signers-beekeeper": "^2.0.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@playwright/test": "^1.51.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.22.0",
+    "jsdom": "^26.0.0",
+    "preact-render-to-string": "^6.5.13",
+    "terser": "^5.51.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.0",
+    "vite": "^6.2.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.12.0"
+  }
+}

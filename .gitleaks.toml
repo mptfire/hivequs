@@ -1,0 +1,19 @@
+# Gitleaks configuration — commit-SHA independent.
+#
+# The two findings in test/unit/hiveauth.test.ts are RFC 4122 §C.2 EXAMPLE
+# UUIDs used as inert HiveAuth auth_key fixtures (the module under test is the
+# AES envelope, not a credential store). They are allowlisted by PATH + VALUE
+# rather than by commit SHA so the rule survives the squashed fresh-history
+# public export.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "RFC 4122 example UUIDs used as inert HiveAuth test fixtures"
+paths = ['''test/unit/hiveauth\.test\.ts$''']
+regexTarget = "match"
+regexes = [
+  '''123e4567-e89b-12d3-a456-426614174000''',
+  '''987e6543-e21b-12d3-a456-426614174999''',
+]

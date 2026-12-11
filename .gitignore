@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Local env & OS noise
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Beekeeper wallet storage created by hivequs-sync runs (never commit)
+storage_root-node/
