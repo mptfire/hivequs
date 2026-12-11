@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { canonicalizeUrl, deriveArticlePermlink, slugifyPathname } from "../../src/shared/canonical";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  canonicalizeUrl,
+  deriveArticlePermlink,
+  sha256Hex,
+  sha256HexFallback,
+  slugifyPathname,
+} from "../../src/shared/canonical";
 
 describe("canonicalizeUrl", () => {
   it("normalizes scheme, host casing, default ports, query strings, fragments, and trailing slashes", () => {
@@ -54,5 +60,79 @@ describe("deriveArticlePermlink", () => {
     const second = await deriveArticlePermlink(`${shared}-part-2`);
 
     expect(first.permlink).not.toBe(second.permlink);
+  });
+});
+
+describe("SHA-256 fallback: FIPS 180-4 vectors and byte-parity with crypto.subtle", () => {
+  const realCrypto = globalThis.crypto;
+
+  const FIPS_VECTORS: ReadonlyArray<readonly [string, string]> = [
+    // FIPS 180-4 / NIST CAVP known answers
+    ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
+    ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"],
+    [
+      "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+      "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+    ],
+    [
+      "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu",
+      "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1",
+    ],
+  ];
+
+  it.each(FIPS_VECTORS)("matches the published digest for %j", (input, expected) => {
+    expect(sha256HexFallback(input)).toBe(expected);
+  });
+
+  it("handles the 55/56/63/64/65-byte padding boundaries identically to crypto.subtle", async () => {
+    // 55 -> fits in one block with the 0x80 + length; 56 -> forces a second
+    // block; 63/64/65 straddle the block edge.
+    for (const len of [0, 1, 54, 55, 56, 57, 63, 64, 65, 119, 120, 128, 129]) {
+      const input = "a".repeat(len);
+      expect(sha256HexFallback(input)).toBe(await sha256Hex(input));
+    }
+  });
+
+  it("matches crypto.subtle for multi-byte UTF-8 and long inputs", async () => {
+    const inputs = [
+      "café",
+      "/цена",
+      "/posts/2026/Hello_World/",
+      "emoji 🚀🔥",
+      "ü".repeat(200),
+      `https://example.com/${"x".repeat(1000)}`,
+    ];
+    for (const input of inputs) {
+      expect(sha256HexFallback(input)).toBe(await sha256Hex(input));
+    }
+  });
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, "crypto", { value: realCrypto, configurable: true });
+  });
+
+  it("derives the SAME permlink with and without crypto.subtle", async () => {
+    const urls = [
+      "https://example.com/posts/2026/Hello_World/",
+      "https://example.com/",
+      "https://example.com/a/b/c?x=1#frag",
+      "https://example.com/café/цена/?q=1",
+    ];
+    const withSubtle = await Promise.all(urls.map((u) => deriveArticlePermlink(u)));
+
+    Object.defineProperty(globalThis, "crypto", {
+      value: { getRandomValues: realCrypto.getRandomValues.bind(realCrypto) },
+      configurable: true,
+    });
+    const withoutSubtle = await Promise.all(urls.map((u) => deriveArticlePermlink(u)));
+
+    expect(withoutSubtle.map((r) => r.permlink)).toEqual(withSubtle.map((r) => r.permlink));
+    expect(withoutSubtle.map((r) => r.canonicalUrl)).toEqual(withSubtle.map((r) => r.canonicalUrl));
+  });
+
+  it("does not throw when crypto.subtle is missing (regression: 'reading digest')", async () => {
+    Object.defineProperty(globalThis, "crypto", { value: {}, configurable: true });
+    const result = await deriveArticlePermlink("https://example.com/regression");
+    expect(result.permlink).toMatch(/^hq-regression-[0-9a-f]{8}$/);
   });
 });

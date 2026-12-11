@@ -86,6 +86,31 @@ describe("createHiveAuthAdapter host validation & resilience (B3)", () => {
     vi.restoreAllMocks();
   });
 
+  it("throws a clear error when WebCrypto is unavailable (insecure HTTP origin)", () => {
+    const realCrypto = globalThis.crypto;
+    try {
+      // Plain-http LAN/IP origin: no subtle, no randomUUID.
+      Object.defineProperty(globalThis, "crypto", {
+        value: { getRandomValues: realCrypto.getRandomValues.bind(realCrypto) },
+        configurable: true,
+      });
+      expect(() => createHiveAuthAdapter({ host: "ws://127.0.0.1:9" })).toThrow(
+        /requires a secure HTTPS context/i
+      );
+
+      // Subtle present but randomUUID missing is equally unusable.
+      Object.defineProperty(globalThis, "crypto", {
+        value: { subtle: realCrypto.subtle, getRandomValues: realCrypto.getRandomValues.bind(realCrypto) },
+        configurable: true,
+      });
+      expect(() => createHiveAuthAdapter({ host: "ws://127.0.0.1:9" })).toThrow(
+        /requires a secure HTTPS context/i
+      );
+    } finally {
+      Object.defineProperty(globalThis, "crypto", { value: realCrypto, configurable: true });
+    }
+  });
+
   it("validates wss:// host scheme (allowing localhost ws:// only)", () => {
     expect(() => createHiveAuthAdapter({ host: "wss://hive-auth.arcange.eu" })).not.toThrow();
     expect(() => createHiveAuthAdapter({ host: "ws://127.0.0.1:8080" })).not.toThrow();

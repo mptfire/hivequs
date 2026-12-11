@@ -1,6 +1,6 @@
 {
   "name": "hivequs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-backend, drop-in Hive blockchain comment Web Component",
   "type": "module",
   "license": "MIT",

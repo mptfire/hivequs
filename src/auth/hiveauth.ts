@@ -213,6 +213,19 @@ export function assertValidHasHost(raw: string): string {
 
 export function createHiveAuthAdapter(options?: { host?: string }): HiveSignerAdapter {
   const host = assertValidHasHost(options?.host?.trim() || DEFAULT_HAS_HOST);
+
+  // HiveAuth needs WebCrypto (AES-CBC envelope + randomUUID). Both are hidden in
+  // insecure contexts (plain http on a LAN/IP origin), so fail with a clear,
+  // actionable message instead of a raw TypeError when the user clicks the
+  // HiveAuth option. Mode B reads work fine there — only HiveAuth cannot.
+  const insecureCrypto = (globalThis as unknown as {
+    crypto?: { subtle?: SubtleCrypto; randomUUID?: () => string };
+  }).crypto;
+  if (!insecureCrypto?.subtle || !insecureCrypto.randomUUID) {
+    throw new Error(
+      "HiveAuth requires a secure HTTPS context (WebCrypto is unavailable on plain HTTP)."
+    );
+  }
   let state: HasState | null = null;
   let ws: WebSocket | null = null;
 
