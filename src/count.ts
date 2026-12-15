@@ -58,9 +58,12 @@ export async function hydrateCommentCounts(
           // Real hivemind nodes omit `children` on bridge.get_post_header
           // (verified on api.hive.blog, api.deathwing.me, techcoderx.com).
           // Fall back to condenser_api.get_content, which always carries it.
-          const { result } = await client.call<{ children?: number }>(
+          // condenser_api is positional by spec — array params (matching
+          // cli/hivequs-sync.ts), not an object, so no node's named-parameter
+          // coercion is relied upon.
+          const { result } = await client.call<{ children?: number } | null>(
             "condenser_api.get_content",
-            { author, permlink }
+            [author, permlink] as unknown as Record<string, unknown>
           );
           count = result?.children;
         }

@@ -60,7 +60,9 @@ npx hivequs-sync sync --author myblog --container hivequs-container-2026 --sourc
 - Zero `innerHTML` / `outerHTML` / `insertAdjacentHTML` / `document.write` /
   `dangerouslySetInnerHTML` / `eval` / `new Function` (ESLint-enforced).
 - Strict-CSP + `require-trusted-types-for 'script'; trusted-types 'none'`
-  verified in Playwright across Chromium/Firefox/WebKit.
+  verified in Playwright across Chromium and Firefox. (WebKit is not in the
+  automated harness — it needs host system libraries; run it locally with
+  `sudo npx playwright install-deps webkit` if you want it.)
 - Markdown compiles to allowlisted Preact VNodes; `javascript:`/`data:`/`vbscript:`
   links blocked; comment images render as link chips (never `<img>`).
 - RPC: `credentials: "omit"`, `referrerPolicy: "no-referrer"`; no third-party CDNs,

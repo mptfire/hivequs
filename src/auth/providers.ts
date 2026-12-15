@@ -86,25 +86,19 @@ function invokeHybridWalletCall(
       if (settled) return;
       settled = true;
 
-      if (raw && typeof raw === "object") {
+      if (raw !== null && typeof raw === "object") {
+        // S-1: strict confirmation, single branch. A response without
+        // `success: true` is not a confirmation — including wallets that only
+        // set `error` (e.g. {error: "user rejected"}), which used to be
+        // resolved as success and made a rejected transaction look posted.
         const resp = raw as KeychainCallbackResponse;
-        if (resp.success === false) {
-          reject(
-            new Error(
-              resp.message ?? (typeof resp.error === "string" ? resp.error : "Wallet request failed.")
-            )
-          );
-          return;
-        }
-        // S-1: strict confirmation. Some Keychain-compatible wallets omit
-        // `success` and only set `error` (e.g. {error: "user rejected"}) —
-        // treating that as success made a rejected transaction show as posted.
         if (resp.success !== true) {
           const fallback =
             typeof resp.error === "string" ? resp.error : "Wallet did not confirm the transaction.";
-          const msg = typeof resp.message === "string" && resp.message.trim().length > 0
-            ? resp.message
-            : fallback;
+          const msg =
+            typeof resp.message === "string" && resp.message.trim().length > 0
+              ? resp.message
+              : fallback;
           reject(new Error(msg));
           return;
         }
@@ -117,7 +111,8 @@ function invokeHybridWalletCall(
         return;
       }
 
-      resolve({ success: true, result: raw });
+      // S-2: primitives (null/undefined/false/numbers) are not confirmations.
+      reject(new Error("Wallet returned an invalid response."));
     };
 
     try {
@@ -313,6 +308,10 @@ function createBrowserAdapter(args: {
         }
 
         const broadcast = await args.rpc.broadcastSignedTransaction(signedTx);
+        // S-1 parity: a broadcast with no id is not a confirmation.
+        if (broadcast.id.trim().length === 0) {
+          throw new Error(`${args.label} broadcast returned no transaction id.`);
+        }
         return {
           txId: broadcast.id,
           provider: args.id,

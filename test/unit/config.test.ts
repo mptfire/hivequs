@@ -91,3 +91,12 @@ describe("PATCH-OPT-003: sanitizeSignupUrl", () => {
     expect(configWith({ "signup-url": "javascript:alert(1)" }).signupUrl).toBe("");
   });
 });
+
+describe("A-1: sanitizeSignupUrl rejects embedded credentials", () => {
+  it.each([
+    "https://user:pass@evil.example/join",
+    "https://hive.io@evil.example/join",
+  ])("rejects %s", (bad) => {
+    expect(sanitizeSignupUrl(bad)).toBe("");
+  });
+});

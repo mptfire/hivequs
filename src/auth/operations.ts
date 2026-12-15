@@ -127,7 +127,7 @@ export function buildAnchorInitOperations(args: {
   // e.g. "<Post Title> — Blog"). Escape before embedding into the link label so
   // the published anchor body cannot gain attacker-chosen structure.
   const rawTitle = args.pageTitle.trim().slice(0, 200);
-  const bodyTitle = escapeMarkdownLinkLabel(rawTitle) || args.canonicalUrl;
+  const bodyTitle = escapeMarkdownLinkLabel(rawTitle || args.canonicalUrl);
   const safeTitle = rawTitle || args.canonicalUrl;
 
   if (!containerPermlink) {

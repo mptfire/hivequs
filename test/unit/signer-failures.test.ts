@@ -200,3 +200,53 @@ describe("Fire Hive Key Signer compat shim failure paths (S-1)", () => {
     );
   });
 });
+
+describe("S-2: remaining confirmation gaps", () => {
+  it("rejects a primitive success callback (null)", async () => {
+    window.hive_keychain = {
+      requestBroadcast(
+        _a: string,
+        _o: readonly unknown[],
+        _k: "Posting" | "posting",
+        cb?: CB
+      ): void {
+        (cb as (r: unknown) => void)(null);
+      },
+    };
+    await expect(must("keychain").broadcastPosting("alice", [SAMPLE_OP])).rejects.toThrow(
+      /invalid response/i
+    );
+  });
+
+  it("rejects a primitive success callback (false)", async () => {
+    window.hive_keychain = {
+      requestBroadcast(
+        _a: string,
+        _o: readonly unknown[],
+        _k: "Posting" | "posting",
+        cb?: CB
+      ): void {
+        (cb as (r: unknown) => void)(false);
+      },
+    };
+    await expect(must("keychain").broadcastPosting("alice", [SAMPLE_OP])).rejects.toThrow(
+      /invalid response/i
+    );
+  });
+
+  it("rejects success:false with an empty message via the generic fallback", async () => {
+    window.hive_keychain = {
+      requestBroadcast(
+        _a: string,
+        _o: readonly unknown[],
+        _k: "Posting" | "posting",
+        cb?: CB
+      ): void {
+        cb?.({ success: false, message: "   " });
+      },
+    };
+    await expect(must("keychain").broadcastPosting("alice", [SAMPLE_OP])).rejects.toThrow(
+      /did not confirm/i
+    );
+  });
+});

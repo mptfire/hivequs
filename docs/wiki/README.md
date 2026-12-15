@@ -2,7 +2,7 @@
 
 Zero-backend, drop-in Hive blockchain comments for any website. One self-hosted `<script>` tag — no server, no database, no trackers.
 
-**Status:** private development · `v1.0.0-rc.1` · MIT
+**Status:** v1.1.1 · MIT
 
 ## Documentation pages
 

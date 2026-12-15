@@ -208,6 +208,9 @@ export function assertValidHasHost(raw: string): string {
   if (parsed.protocol !== "wss:" && !isLocalWs) {
     throw new Error(`HiveAuth host must use wss:// (received "${parsed.protocol}").`);
   }
+  if (parsed.username !== "" || parsed.password !== "") {
+    throw new Error("HiveAuth host must not contain credentials.");
+  }
   return normalized;
 }
 
@@ -500,8 +503,15 @@ export function createHiveAuthAdapter(
           if (activeUuid && msg.uuid && msg.uuid !== activeUuid) return;
 
           if (msg.cmd === "sign_ack") {
+            // S-1 parity: a sign_ack without a non-empty transaction id is not
+            // a confirmation.
+            if (typeof msg.data !== "string" || msg.data.trim().length === 0) {
+              cleanup();
+              reject(new Error("HiveAuth returned no transaction id."));
+              return;
+            }
             cleanup();
-            resolve({ txId: msg.data ?? "", provider: "hiveauth" });
+            resolve({ txId: msg.data, provider: "hiveauth" });
             return;
           }
           if (msg.cmd === "sign_nack") {

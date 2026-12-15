@@ -60,5 +60,5 @@ Key chain facts applied:
 - **Budget:** `hivequs.iife.js` ≤ 30 KB gzipped, enforced in the build.
 - **E2E:** strict CSP incl. `require-trusted-types-for 'script';
   trusted-types 'none'`; zero violations, zero console/page errors.
-- Phase gates 1–4 per the delivery plan; see `01-HANDOVER-SUMMARY.md` in the
-  audit package for the current gate status.
+- Gate status is tracked in the repository's release notes and CI, not in an
+  internal audit document.

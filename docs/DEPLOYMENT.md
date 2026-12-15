@@ -101,16 +101,3 @@ npm run deploy:sync -- ./public/sitemap.xml hivequs-container-2026
 Wire it as the last step of your site's deploy pipeline (after the static
 files are uploaded). Keep the sitemap in sync with your published URLs;
 new pages are anchored automatically on the next deploy.
-
-## Publishing a public release
-
-Never push private history. `scripts/public-export.sh` builds a fresh
-single-commit repository (excludes `.git`, `node_modules`, `dist`, `.env*`),
-refuses to continue if private references or gitleaks findings are present,
-then optionally pushes + tags `v1.0.0`:
-
-```bash
-npm run export:public -- /tmp/hivequs-public
-# review /tmp/hivequs-public, then:
-npm run export:public -- /tmp/hivequs-public git@github.com:mptfire/hivequs.git
-```

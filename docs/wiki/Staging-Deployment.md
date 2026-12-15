@@ -24,4 +24,4 @@ staging.example.com {
 4. Test pages: one Mode A page, one pre-anchored Mode B page, one **uninitialized** Mode B page (owner "Initialize Thread" flow), one index page with [Count-Badges](Count-Badges.md).
 5. Browser checks: zero `securitypolicyviolation` events, zero console errors, `sessionStorage` contains identity-only session, RPC traffic only to the whitelisted nodes.
 
-**Tip:** use TLS (secure context) — canonical hashing and HiveAuth WebCrypto both require it.
+**Tip:** use TLS where you can. Reading works on plain HTTP since v1.0.1 (permlink hashing falls back to an in-bundle SHA-256 when `crypto.subtle` is unavailable), but **HiveAuth mobile login requires a secure context** — it refuses to start on plain HTTP with a clear error.

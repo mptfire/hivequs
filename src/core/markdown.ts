@@ -40,6 +40,9 @@ export function sanitizeHttpUrl(raw: string): string | null {
   }
 
   if (!ALLOWED_PROTOCOLS.has(parsed.protocol)) return null;
+  // Reject embedded credentials: https://peakd.com@evil.example renders a
+  // trusted-looking label but navigates to evil.example (comment phishing).
+  if (parsed.username !== "" || parsed.password !== "") return null;
   return parsed.href;
 }
 

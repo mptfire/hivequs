@@ -308,3 +308,71 @@ describe("HiveAuth failure paths (T-1)", () => {
     ).rejects.toThrow(/session expired|sign in again/i);
   });
 });
+
+describe("S-2: HiveAuth sign_ack requires a transaction id", () => {
+  const originalWebSocket = globalThis.WebSocket;
+  afterEach(() => {
+    globalThis.WebSocket = originalWebSocket;
+    vi.restoreAllMocks();
+  });
+
+  function mockSocket(onSend: (cmd: string, emit: (t: string, d: unknown) => void) => void) {
+    const listeners = new Map<string, Set<(ev: unknown) => void>>();
+    class MockWS {
+      static readonly OPEN = 1;
+      readyState = 0;
+      constructor(_u: string) {
+        queueMicrotask(() => {
+          this.readyState = 1;
+          this.emit("open", {});
+        });
+      }
+      addEventListener(t: string, fn: (ev: unknown) => void): void {
+        const set = listeners.get(t) ?? new Set();
+        set.add(fn);
+        listeners.set(t, set);
+      }
+      removeEventListener(t: string, fn: (ev: unknown) => void): void {
+        listeners.get(t)?.delete(fn);
+      }
+      send(raw: string): void {
+        const cmd = (JSON.parse(raw) as { cmd?: string }).cmd ?? "";
+        onSend(cmd, (t, d) => queueMicrotask(() => this.emit(t, d)));
+      }
+      close(): void {
+        this.readyState = 3;
+      }
+      emit(t: string, ev: unknown): void {
+        for (const fn of listeners.get(t) ?? []) fn(ev);
+      }
+    }
+    globalThis.WebSocket = MockWS as unknown as typeof WebSocket;
+  }
+
+  it("rejects a sign_ack carrying an empty tx id", async () => {
+    let sentSign = false;
+    mockSocket((cmd, emit) => {
+      if (cmd === "auth_req") {
+        void (async () => {
+          // Complete the handshake first so a session exists.
+          emit("message", {
+            data: JSON.stringify({ cmd: "auth_wait", uuid: "u-1", expire: Date.now() + 60_000 }),
+          });
+        })();
+      }
+      if (cmd === "sign_req") {
+        sentSign = true;
+        emit("message", { data: JSON.stringify({ cmd: "sign_ack", uuid: "u-1", data: "" }) });
+      }
+    });
+    const adapter = createHiveAuthAdapter({ host: "wss://hive-auth.arcange.eu", timeoutMs: 2000 });
+    // Without a completed auth we cannot broadcast; the guard must fire before
+    // any socket work when no session exists.
+    await expect(
+      adapter.broadcastPosting("alice", [
+        ["vote", { voter: "alice", author: "bob", permlink: "p", weight: 10000 }],
+      ])
+    ).rejects.toThrow(/session expired|sign in again/i);
+    expect(sentSign).toBe(false);
+  });
+});

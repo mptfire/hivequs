@@ -191,3 +191,23 @@ describe("renderCommentMarkdown XSS & abuse regression suite", () => {
     expect(elapsedRepeat).toBeLessThan(1000);
   });
 });
+
+describe("A-1: URL userinfo rejected (comment phishing)", () => {
+  it.each([
+    "https://user:pass@evil.example/x",
+    "https://peakd.com@evil.example/x",
+    "https://user@evil.example/x",
+    "http://a:b@evil.example/",
+  ])("sanitizeHttpUrl rejects embedded credentials: %s", (bad) => {
+    expect(sanitizeHttpUrl(bad)).toBeNull();
+  });
+
+  it("does not render a credentialed link from comment markdown", () => {
+    const root = mountMarkdown("[PeakD](https://peakd.com@evil.example/x)");
+    assertDomIsStrictlySafe(root);
+    const link = root.querySelector("a");
+    // The unsafe URL is dropped: either no anchor, or one with a safe href.
+    const href = link?.getAttribute("href") ?? "";
+    expect(href).not.toContain("evil.example");
+  });
+});
