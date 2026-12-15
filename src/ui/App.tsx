@@ -398,6 +398,9 @@ export function App({ config, activated }: AppProps) {
       ) : state.status === "uninitialized" ? (
         <div class="hq-state">
           <p>Comments are not initialized on Hive for this page yet.</p>
+          {session && !isOwner && config.containerPermlink ? (
+            <p class="hq-meta">Only @{config.author} can initialize this thread.</p>
+          ) : null}
           {isOwner && config.containerPermlink ? (
             <>
               <button
@@ -460,6 +463,7 @@ export function App({ config, activated }: AppProps) {
         <AuthModal
           providers={providers}
           hasHost={config.hasHost}
+          signupUrl={config.signupUrl}
           onSuccess={(newSession, adapter) => {
             activeAdapterRef.current = adapter;
             setSession(newSession);

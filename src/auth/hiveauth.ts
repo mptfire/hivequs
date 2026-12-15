@@ -211,8 +211,11 @@ export function assertValidHasHost(raw: string): string {
   return normalized;
 }
 
-export function createHiveAuthAdapter(options?: { host?: string }): HiveSignerAdapter {
+export function createHiveAuthAdapter(
+  options?: { host?: string; timeoutMs?: number }
+): HiveSignerAdapter {
   const host = assertValidHasHost(options?.host?.trim() || DEFAULT_HAS_HOST);
+  const requestTimeoutMs = options?.timeoutMs ?? HAS_REQUEST_TIMEOUT_MS;
 
   // HiveAuth needs WebCrypto (AES-CBC envelope + randomUUID). Both are hidden in
   // insecure contexts (plain http on a LAN/IP origin), so fail with a clear,
@@ -303,7 +306,7 @@ export function createHiveAuthAdapter(options?: { host?: string }): HiveSignerAd
 
         timer = setTimeout(() => {
           fail("HiveAuth login timed out after 120 seconds without device approval.");
-        }, HAS_REQUEST_TIMEOUT_MS);
+        }, requestTimeoutMs);
 
         if (signal !== undefined) {
           onAbort = (): void => {
@@ -453,7 +456,7 @@ export function createHiveAuthAdapter(options?: { host?: string }): HiveSignerAd
 
         timer = setTimeout(() => {
           fail("HiveAuth signing request timed out after 120 seconds without device approval.");
-        }, HAS_REQUEST_TIMEOUT_MS);
+        }, requestTimeoutMs);
 
         if (signal !== undefined) {
           onAbort = (): void => {

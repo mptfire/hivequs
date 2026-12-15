@@ -1,10 +1,29 @@
-import { DEFAULT_HIVE_RPC_ENDPOINTS } from "../rpc/client";
+import { sanitizeEndpoints } from "../rpc/client";
+import { sanitizeHttpUrl } from "./markdown";
 import { deriveArticlePermlink } from "../shared/canonical";
 import type { SortOrder } from "../shared/types";
 
 export type AvatarMode = "hive" | "initials" | "proxy";
 export type ThemeMode = "auto" | "light" | "dark";
 export type LazyMode = "immediate" | "visible" | "click";
+
+/**
+ * Validates an opt-in signup link for the AuthModal: https/http only (the
+ * shared markdown sanitizer also rejects protocol-relative `//` and null
+ * bytes). Absent or invalid values render nothing — strictly opt-in, zero
+ * default outbound links added to the bundle.
+ */
+export function sanitizeSignupUrl(raw: string | null): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > 2_048) return "";
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return "";
+  }
+  if (trimmed.startsWith("//")) return "";
+  return sanitizeHttpUrl(trimmed) ?? "";
+}
 
 export interface WidgetConfig {
   author: string;
@@ -23,6 +42,7 @@ export interface WidgetConfig {
   permlinkPrefix: string;
   allowHttpCanonical: boolean;
   hasHost: string;
+  signupUrl: string;
 }
 
 export interface ResolvedThreadTarget {
@@ -49,6 +69,7 @@ export const CONFIG_ATTRS = [
   "permlink-prefix",
   "allow-http-canonical",
   "has-host",
+  "signup-url",
 ] as const;
 
 type ConfigAttrName = (typeof CONFIG_ATTRS)[number];
@@ -86,6 +107,11 @@ function parseNumber(raw: string | null, fallback: number): number {
   if (raw === null) return fallback;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/** Moderation collapse is meaningless outside Hive's reputation range. */
+function clampMinRep(value: number): number {
+  return Math.max(0, Math.min(100, value));
 }
 
 function parseEnum<T extends string>(
@@ -127,12 +153,11 @@ export function resolveWidgetConfig(
   const author = rawAuthor.replace(/^@/, "").toLowerCase();
 
   const rawRpc = readAttr(host, scriptEl, doc, "rpc");
-  const rpc = rawRpc
-    ? rawRpc
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : DEFAULT_HIVE_RPC_ENDPOINTS;
+  // Reuse the client's scheme validation so the parsed config never reports
+  // endpoints the widget would refuse to call (e.g. rpc://bad).
+  const rpc = sanitizeEndpoints(
+    rawRpc ? rawRpc.split(",").map((s) => s.trim()) : undefined
+  );
 
   const canonicalUrl =
     readAttr(host, scriptEl, doc, "canonical-url") ?? resolveDefaultCanonicalUrl(doc, win);
@@ -151,7 +176,7 @@ export function resolveWidgetConfig(
     ),
     avatarProxy: readAttr(host, scriptEl, doc, "avatar-proxy") ?? "",
     enableVotes: parseBool(readAttr(host, scriptEl, doc, "enable-votes"), false),
-    minRep: parseNumber(readAttr(host, scriptEl, doc, "min-rep"), 25),
+    minRep: clampMinRep(parseNumber(readAttr(host, scriptEl, doc, "min-rep"), 25)),
     sort: parseEnum<SortOrder>(
       readAttr(host, scriptEl, doc, "sort"),
       ["oldest", "newest", "votes"],
@@ -170,6 +195,7 @@ export function resolveWidgetConfig(
     permlinkPrefix: (readAttr(host, scriptEl, doc, "permlink-prefix") ?? "hq").toLowerCase(),
     allowHttpCanonical: parseBool(readAttr(host, scriptEl, doc, "allow-http-canonical"), false),
     hasHost: readAttr(host, scriptEl, doc, "has-host") ?? "wss://hive-auth.arcange.eu",
+    signupUrl: sanitizeSignupUrl(readAttr(host, scriptEl, doc, "signup-url")),
   };
 }
 

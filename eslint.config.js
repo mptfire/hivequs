@@ -90,7 +90,14 @@ export default tseslint.config(
   },
   {
     // Malicious script-URL vectors are the point of these security test cases.
-    files: ["test/unit/canonical.test.ts", "test/unit/xss.test.ts", "test/unit/avatar.test.ts"],
+    files: [
+      "test/unit/canonical.test.ts",
+      "test/unit/xss.test.ts",
+      "test/unit/avatar.test.ts",
+      "test/unit/config.test.ts",
+      "test/unit/signup-url.test.ts",
+      "test/unit/markdown-escape.test.ts",
+    ],
     rules: {
       "no-script-url": "off",
     },

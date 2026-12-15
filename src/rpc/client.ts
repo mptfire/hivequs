@@ -45,7 +45,7 @@ export class HiveRpcError extends Error {
   }
 }
 
-function sanitizeEndpoints(raw: readonly string[] | undefined): string[] {
+export function sanitizeEndpoints(raw: readonly string[] | undefined): string[] {
   const source = raw && raw.length > 0 ? raw : DEFAULT_HIVE_RPC_ENDPOINTS;
   const unique: string[] = [];
   const seen = new Set<string>();

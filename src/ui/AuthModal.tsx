@@ -6,15 +6,21 @@ import type {
   SignerProviderId,
 } from "../auth/types";
 import { formatHiveBroadcastError } from "../auth/types";
+import { sanitizeSignupUrl } from "../core/config";
 
 interface AuthModalProps {
   providers: readonly HiveSignerAdapter[];
   hasHost: string;
+  /** Opt-in signup link (data-signup-url). Absent or invalid = render nothing. */
+  signupUrl?: string;
   onSuccess: (session: AuthSession, adapter: HiveSignerAdapter) => void;
   onClose: () => void;
 }
 
-export function AuthModal({ providers, hasHost, onSuccess, onClose }: AuthModalProps) {
+export function AuthModal({ providers, hasHost, signupUrl, onSuccess, onClose }: AuthModalProps) {
+  // Defence in depth: the config layer already sanitises this, but a caller can
+  // pass signupUrl directly — never render an unsafe scheme.
+  const safeSignupUrl = sanitizeSignupUrl(signupUrl ?? "");
   const availableLocal = providers.filter((p) => p.isAvailable());
   const defaultProvider: SignerProviderId = availableLocal[0]?.id ?? "hiveauth";
 
@@ -199,6 +205,20 @@ export function AuthModal({ providers, hasHost, onSuccess, onClose }: AuthModalP
           {error ? (
             <div class="hq-inline-error" role="alert">
               {error}
+            </div>
+          ) : null}
+
+          {safeSignupUrl ? (
+            <div class="hq-signup-row">
+              <span class="hq-meta">New to Hive? </span>
+              <a
+                class="hq-signup-link"
+                href={safeSignupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Create an account →
+              </a>
             </div>
           ) : null}
 

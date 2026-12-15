@@ -61,6 +61,6 @@ export default defineConfig({
   plugins: [sriAndBudgetPlugin()],
   test: {
     environment: "jsdom",
-    include: ["test/unit/**/*.test.ts"],
+    include: ["test/unit/**/*.test.{ts,tsx}"],
   },
 });

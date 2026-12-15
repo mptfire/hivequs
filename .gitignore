@@ -17,3 +17,9 @@ playwright/.cache/
 
 # Beekeeper wallet storage created by hivequs-sync runs (never commit)
 storage_root-node/
+
+# Ad-hoc probe/diagnostic scratch files (never commit)
+zz-probe*
+*.tmp.ts
+*.tmp.tsx
+*.tmp.mjs

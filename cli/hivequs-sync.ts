@@ -7,7 +7,7 @@ import createBeekeeper from "@hiveio/beekeeper";
 import { createHiveChain, type IHiveChainInterface } from "@hiveio/wax";
 import BeekeeperProvider from "@hiveio/wax-signers-beekeeper";
 import { canonicalizeUrl, deriveArticlePermlink } from "../src/shared/canonical.js";
-import { escapeMarkdownLinkLabel } from "../src/shared/markdownEscape.js";
+import { escapeMarkdownLinkLabel, escapeMarkdownUrl } from "../src/shared/markdownEscape.js";
 
 const EXIT_OK = 0;
 const EXIT_ERROR = 1;
@@ -756,7 +756,7 @@ async function main(): Promise<void> {
           permlink: item.permlink,
           title: "",
           body: [
-            `Discussion thread for **[${escapeMarkdownLinkLabel(item.title) || item.canonicalUrl}](${item.canonicalUrl})**`,
+            `Discussion thread for **[${escapeMarkdownLinkLabel(item.title || item.canonicalUrl)}](${escapeMarkdownUrl(item.canonicalUrl)})**`,
             "",
             `Anchored by Hivequs · Canonical URL: \`${item.canonicalUrl}\``,
           ].join("\n"),

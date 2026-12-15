@@ -19,3 +19,35 @@ export function escapeMarkdownLinkLabel(raw: string, maxLength: number = MAX_ANC
   const collapsed = raw.replace(/\s+/g, " ").trim().slice(0, maxLength);
   return collapsed.replace(MARKDOWN_LABEL_ESCAPE_RE, (ch) => `\\${ch}`);
 }
+
+/**
+ * Percent-encodes the characters that break Markdown link destinations in
+ * third-party Hive front-ends (parentheses, brackets, angle brackets, spaces).
+ * The percent-encoding decodes to the identical URL, so permlink derivation and
+ * front-end navigation are unaffected. Applied to canonical URLs embedded in
+ * generated anchor bodies — do NOT apply to json_metadata or permlink hashes.
+ */
+export function escapeMarkdownUrl(raw: string): string {
+  return raw.replace(/[\s()[\]<>]/g, (ch) => {
+    switch (ch) {
+      case " ":
+        return "%20";
+      case "(": 
+        return "%28";
+      case ")": 
+        return "%29";
+      case "[":
+        return "%5B";
+      case "]":
+        return "%5D";
+      case "<":
+        return "%3C";
+      case ">":
+        return "%3E";
+      default:
+        // Tabs, newlines, carriage returns and any other whitespace
+        // matched by \s get percent-encoded too (hex-encode the code point).
+        return "%" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0");
+    }
+  });
+}

@@ -54,7 +54,7 @@ describe("assertPostingOnlyOperations firewall", () => {
 describe("operation builders", () => {
   it("builds valid Hive reply permlinks and comment operations", () => {
     const perm = generateReplyPermlink("Alice.Hive_01");
-    expect(perm).toMatch(/^re-alice-hive-01-[a-z0-9]+-[a-z0-9]{4}$/);
+    expect(perm).toMatch(/^re-alice-hive-01-[a-z0-9]+-[a-z0-9]{8}$/);
     expect(perm.length).toBeLessThanOrEqual(255);
 
     const { permlink, operation } = buildReplyOperation({

@@ -482,3 +482,21 @@
   width: 200px;
   height: 200px;
 }
+
+.hq-signup-row {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hq-border);
+  text-align: center;
+  font-size: 0.84rem;
+}
+
+.hq-signup-link {
+  color: var(--hq-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.hq-signup-link:hover {
+  text-decoration: underline;
+}

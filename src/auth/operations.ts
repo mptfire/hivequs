@@ -1,4 +1,4 @@
-import { escapeMarkdownLinkLabel } from "../shared/markdownEscape";
+import { escapeMarkdownLinkLabel, escapeMarkdownUrl } from "../shared/markdownEscape";
 import type {
   HiveCommentOperation,
   HiveCommentOptionsOperation,
@@ -66,7 +66,7 @@ export function generateReplyPermlink(parentAuthor: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 24) || "hive";
   const ts = Date.now().toString(36);
-  const rand = randomBase36(4);
+  const rand = randomBase36(8);
   return `re-${cleanParent}-${ts}-${rand}`;
 }
 
@@ -143,7 +143,7 @@ export function buildAnchorInitOperations(args: {
       permlink: articlePermlink,
       title: "",
       body: [
-        `Discussion thread for **[${bodyTitle}](${args.canonicalUrl})**`,
+        `Discussion thread for **[${bodyTitle}](${escapeMarkdownUrl(args.canonicalUrl)})**`,
         "",
         `Anchored by Hivequs · Canonical URL: \`${args.canonicalUrl}\``,
       ].join("\n"),

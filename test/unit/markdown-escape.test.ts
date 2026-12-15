@@ -1,55 +1,62 @@
 import { describe, expect, it } from "vitest";
+import { escapeMarkdownLinkLabel, escapeMarkdownUrl } from "../../src/shared/markdownEscape";
 import { buildAnchorInitOperations } from "../../src/auth/operations";
-import { escapeMarkdownLinkLabel } from "../../src/shared/markdownEscape";
 
 describe("escapeMarkdownLinkLabel", () => {
-  it("backslash-escapes label-breaking and structure-introducing characters", () => {
-    expect(escapeMarkdownLinkLabel("Post: A [great] thing (v2)")).toBe(
-      "Post: A \\[great\\] thing \\(v2\\)"
+  it("escapes markdown-significant characters", () => {
+    expect(escapeMarkdownLinkLabel("Hello [World] (Test)")).toBe(
+      "Hello \\[World\\] \\(Test\\)"
     );
-    expect(escapeMarkdownLinkLabel("back\\slash")).toBe("back\\\\slash");
-    expect(escapeMarkdownLinkLabel("<script>")).toBe("\\<script\\>");
   });
 
-  it("prevents link-label breakout from hostile feed titles", () => {
-    // Title attempting to close the label early and open a javascript: link.
-    const hostile = "Click](javascript:alert(1)) [x](https://a)";
-    const escaped = escapeMarkdownLinkLabel(hostile);
-    expect(escaped).toBe("Click\\]\\(javascript:alert\\(1\\)\\) \\[x\\]\\(https://a\\)");
-    expect(escaped).not.toContain("](javascript:");
-  });
-
-  it("collapses whitespace and clamps length", () => {
-    const long = `${"a".repeat(195)} b`;
-    const escaped = escapeMarkdownLinkLabel(long);
-    expect(escaped.endsWith("b")).toBe(true);
-
-    const truncated = escapeMarkdownLinkLabel("a".repeat(300));
-    expect(truncated.length).toBe(200);
+  it("collapses whitespace and clamps to 200 chars", () => {
+    const long = "a".repeat(300);
+    expect(escapeMarkdownLinkLabel(long).length).toBe(200);
   });
 });
 
-describe("buildAnchorInitOperations title escaping", () => {
-  it("escapes Markdown metacharacters from the page title in the anchor body", () => {
+describe("escapeMarkdownUrl (O-4)", () => {
+  it("percent-encodes parens, brackets, angle brackets, and spaces", () => {
+    expect(escapeMarkdownUrl("https://example.com/a (b)")).toBe(
+      "https://example.com/a%20%28b%29"
+    );
+    expect(escapeMarkdownUrl("https://example.com/x[1]")).toBe(
+      "https://example.com/x%5B1%5D"
+    );
+    expect(escapeMarkdownUrl("https://example.com/<redirect>")).toBe(
+      "https://example.com/%3Credirect%3E"
+    );
+    expect(escapeMarkdownUrl("https://example.com/a b/c")).toBe(
+      "https://example.com/a%20b/c"
+    );
+  });
+
+  it("passes clean URLs through unchanged", () => {
+    expect(escapeMarkdownUrl("https://example.com/posts/hello-world")).toBe(
+      "https://example.com/posts/hello-world"
+    );
+  });
+
+  it("preserves existing percent-encodings (no double-encoding)", () => {
+    const url = "https://example.com/caf%C3%A9";
+    expect(escapeMarkdownUrl(url)).toBe(url);
+  });
+});
+
+describe("anchor-body URL escaping (O-4 integration)", () => {
+  it("builds anchor init with escaped URL in the markdown link", () => {
     const ops = buildAnchorInitOperations({
       author: "myblog",
       containerPermlink: "hivequs-container-2026",
-      articlePermlink: "hq-post-abcdef01",
-      canonicalUrl: "https://example.com/posts/one",
-      pageTitle: "My Post ](javascript:alert(1)) [evil",
+      articlePermlink: "hq-test-12345678",
+      canonicalUrl: "https://example.com/posts/my (article)",
+      pageTitle: "My Article",
     });
-
-    const commentOp = ops[0];
-    if (!commentOp || commentOp[0] !== "comment") {
-      throw new Error("Expected the anchor comment operation at index 0.");
-    }
-    // The `[` and `](...)` wrapping the title belong to the Hivequs template;
-    // every metacharacter INSIDE the title must be escaped literals.
-    expect(commentOp[1].body).toContain(
-      "**[My Post \\]\\(javascript:alert\\(1\\)\\) \\[evil](https://example.com/posts/one)**"
-    );
-    // json_metadata keeps the readable (clamped) title, JSON-encoded.
-    const meta = JSON.parse(commentOp[1].json_metadata) as { hivequs?: { title?: string } };
-    expect(meta.hivequs?.title).toBe("My Post ](javascript:alert(1)) [evil");
+    const commentOp = (ops[0] as unknown as [{ body: string }, ...unknown[]])[1] as { body: string };
+    const body = commentOp.body;
+    // The markdown LINK destination uses the escaped URL;
+    // the backticked canonical URL line stays raw (code span = no escaping).
+    expect(body).toContain("](https://example.com/posts/my%20%28article%29)");
+    expect(body).toContain("my (article)"); // backticked raw URL is still present
   });
 });

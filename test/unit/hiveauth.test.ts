@@ -211,3 +211,100 @@ describe("createHiveAuthAdapter host validation & resilience (B3)", () => {
     expect(sent.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("HiveAuth failure paths (T-1)", () => {
+  const originalWebSocket = globalThis.WebSocket;
+
+  afterEach(() => {
+    globalThis.WebSocket = originalWebSocket;
+    vi.restoreAllMocks();
+  });
+
+  function mockSocket(onSend: (cmd: string, emit: (type: string, data: unknown) => void) => void) {
+    const listeners = new Map<string, Set<(ev: unknown) => void>>();
+    class MockWS {
+      static readonly OPEN = 1;
+      readyState = 0;
+      constructor(_url: string) {
+        queueMicrotask(() => {
+          this.readyState = 1;
+          this.emit("open", {});
+        });
+      }
+      addEventListener(type: string, fn: (ev: unknown) => void): void {
+        const set = listeners.get(type) ?? new Set();
+        set.add(fn);
+        listeners.set(type, set);
+      }
+      removeEventListener(type: string, fn: (ev: unknown) => void): void {
+        listeners.get(type)?.delete(fn);
+      }
+      send(raw: string): void {
+        const cmd = (JSON.parse(raw) as { cmd?: string }).cmd ?? "";
+        onSend(cmd, (type, data) => {
+          queueMicrotask(() => this.emit(type, data));
+        });
+      }
+      close(): void {
+        this.readyState = 3;
+      }
+      emit(type: string, ev: unknown): void {
+        for (const fn of listeners.get(type) ?? []) fn(ev);
+      }
+    }
+    globalThis.WebSocket = MockWS as unknown as typeof WebSocket;
+  }
+
+  it("rejects login when the phone sends auth_nack", async () => {
+    mockSocket((cmd, emit) => {
+      if (cmd === "auth_req") {
+        emit("message", {
+          data: JSON.stringify({ cmd: "auth_nack", uuid: "u-nack" }),
+        });
+      }
+    });
+    const adapter = createHiveAuthAdapter({ host: "wss://hive-auth.arcange.eu" });
+    await expect(adapter.connect("alice")).rejects.toThrow(/rejected/i);
+  });
+
+  it("rejects login with a timeout when no approval arrives", async () => {
+    mockSocket(() => {
+      /* never respond */
+    });
+    const adapter = createHiveAuthAdapter({
+      host: "wss://hive-auth.arcange.eu",
+      timeoutMs: 60,
+    });
+    await expect(adapter.connect("alice")).rejects.toThrow(/timed out/i);
+  });
+
+  it("rejects login when the relay sends a malformed frame", async () => {
+    mockSocket((cmd, emit) => {
+      if (cmd === "auth_req") {
+        emit("message", { data: "{not-json" });
+      }
+    });
+    const adapter = createHiveAuthAdapter({ host: "wss://hive-auth.arcange.eu" });
+    await expect(adapter.connect("alice")).rejects.toThrow(/malformed|JSON/i);
+  });
+
+  it("rejects login when the relay closes the socket early", async () => {
+    mockSocket((cmd, emit) => {
+      if (cmd === "auth_req") emit("close", {});
+    });
+    const adapter = createHiveAuthAdapter({ host: "wss://hive-auth.arcange.eu" });
+    await expect(adapter.connect("alice")).rejects.toThrow(/closed before approval/i);
+  });
+
+  it("refuses to broadcast without an active session", async () => {
+    mockSocket(() => {
+      /* nothing */
+    });
+    const adapter = createHiveAuthAdapter({ host: "wss://hive-auth.arcange.eu" });
+    await expect(
+      adapter.broadcastPosting("alice", [
+        ["vote", { voter: "alice", author: "bob", permlink: "p", weight: 10000 }],
+      ])
+    ).rejects.toThrow(/session expired|sign in again/i);
+  });
+});

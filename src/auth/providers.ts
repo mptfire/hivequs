@@ -96,6 +96,18 @@ function invokeHybridWalletCall(
           );
           return;
         }
+        // S-1: strict confirmation. Some Keychain-compatible wallets omit
+        // `success` and only set `error` (e.g. {error: "user rejected"}) —
+        // treating that as success made a rejected transaction show as posted.
+        if (resp.success !== true) {
+          const fallback =
+            typeof resp.error === "string" ? resp.error : "Wallet did not confirm the transaction.";
+          const msg = typeof resp.message === "string" && resp.message.trim().length > 0
+            ? resp.message
+            : fallback;
+          reject(new Error(msg));
+          return;
+        }
         resolve(resp);
         return;
       }
@@ -253,8 +265,17 @@ function createBrowserAdapter(args: {
         const resp = await invokeHybridWalletCall((cb) =>
           requestBroadcast.call(provider, cleanUser, operations, args.keyType, cb)
         );
+        // S-1: an explicit success flag AND a non-empty transaction id are both
+        // required — a resolved-but-unconfirmed wallet reply must never look
+        // like a posted comment. (The success-flag check lives in
+        // invokeHybridWalletCall; this one catches {success:true} with a
+        // missing/empty tx id.)
+        const txId = extractTxId(resp);
+        if (txId.trim().length === 0) {
+          throw new Error("Wallet returned no transaction id.");
+        }
         return {
-          txId: extractTxId(resp),
+          txId,
           provider: args.id,
         };
       }
