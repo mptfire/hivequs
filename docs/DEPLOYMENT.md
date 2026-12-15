@@ -69,15 +69,19 @@ window.Hivequs.registerSigner({
 ```bash
 export HIVEQUS_POSTING_KEY="5K..." # Posting WIF only (Active/Owner aborts with exit code 2)
 
+# hivequs is NOT published to npm - clone the release tag once:
+git clone https://github.com/mptfire/hivequs.git
+cd hivequs && git checkout v1.1.2 && npm ci
+
 # One-time yearly container creation (0.000 HBD payout)
-npx hivequs-sync init-container \
+npm run sync -- init-container \
   --author myblog \
   --site https://example.com \
   --community hive-123456 \
   --shard 2026
 
 # Run after static site build (add --dry-run first to inspect diff)
-npx hivequs-sync sync \
+npm run sync -- sync \
   --author myblog \
   --container hivequs-container-2026 \
   --source ./public/sitemap.xml \

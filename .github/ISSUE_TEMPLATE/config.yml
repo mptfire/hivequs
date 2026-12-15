@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability (private disclosure)
+    url: https://github.com/mptfire/hivequs/security/advisories/new
+    about: >-
+      Report security issues ONLY via GitHub Private Vulnerability Reporting —
+      wallet/signer surface, markdown compiler, RPC client, CLI key handling.
+      Never open a public issue for a vulnerability.
+  - name: Documentation (wiki)
+    url: https://github.com/mptfire/hivequs/blob/main/docs/wiki/README.md
+    about: Embedding, configuration, signers, CLI, security, and staging guides.
+  - name: Deploy with AI (agent contract)
+    url: https://github.com/mptfire/hivequs/blob/main/docs/DEPLOY-WITH-AI.md
+    about: 5-step human quickstart and the machine-readable integration contract.

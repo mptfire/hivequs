@@ -153,6 +153,9 @@ export function formatHiveBroadcastError(err: unknown): string {
   if (lower.includes("cancel") || lower.includes("reject") || lower.includes("denied")) {
     return "Signature request was cancelled in your wallet.";
   }
+  if (lower.includes("does not support") || lower.includes("unsupported")) {
+    return "This wallet extension does not support transaction broadcasting. Use Hive Keychain, Peak Vault, or HiveAuth to post comments.";
+  }
   if (lower.includes("3 seconds") || lower.includes("comment_interval") || lower.includes("min_reply_interval")) {
     return "Hive requires a 3-second cooldown between comments. Please wait a moment and retry.";
   }

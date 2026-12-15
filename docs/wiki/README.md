@@ -2,7 +2,7 @@
 
 Zero-backend, drop-in Hive blockchain comments for any website. One self-hosted `<script>` tag — no server, no database, no trackers.
 
-**Status:** v1.1.1 · MIT
+**Status:** v1.1.2 · MIT
 
 ## Documentation pages
 
@@ -10,6 +10,7 @@ Zero-backend, drop-in Hive blockchain comments for any website. One self-hosted 
 - [Configuration-Reference](Configuration-Reference.md) — every attribute, defaults, precedence
 - [Signers](Signers.md) — Fire Hive Key Signer, Keychain, Peak Vault, UWP, HiveAuth
 - [hivequs-sync-CLI](hivequs-sync-CLI.md) — container init, sitemap anchoring, CI usage, exit codes
+- [Community-Use-Cases](Community-Use-Cases.md) — the three deployment modes (plain, community, cross-post)
 - [Count-Badges](Count-Badges.md) — `[data-hivequs-count]` index-page counters
 - [Security-and-Privacy](Security-and-Privacy.md) — invariants, CSP, storage, outbound traffic
 - [Staging-Deployment](Staging-Deployment.md) — deploy the widget to your own staging origin

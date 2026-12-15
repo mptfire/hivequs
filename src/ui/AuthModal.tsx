@@ -34,12 +34,31 @@ export function AuthModal({ providers, hasHost, signupUrl, onSuccess, onClose }:
   // Aborts an in-flight login so a late auth_ack can never fire onSuccess
   // after the modal was cancelled or unmounted.
   const abortRef = useRef<AbortController | null>(null);
+  // Restore focus to the trigger element on close (a11y: the opener keeps
+  // keyboard context after the dialog disappears).
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => {
       abortRef.current?.abort();
       abortRef.current = null;
+      // Only restore while the trigger is still connected — otherwise the
+      // browser would throw or focus nothing.
+      const trigger = restoreFocusRef.current;
+      if (trigger && trigger.isConnected) trigger.focus();
     };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") closeAndAbort();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+    // closeAndAbort/onClose are intentionally captured from the first render:
+    // the modal closes exactly once, so a stale onClose cannot double-fire.
+    // eslint-disable-next-line -- no exhaustive-deps rule in this repo's config
   }, []);
 
   const closeAndAbort = (): void => {
@@ -106,7 +125,17 @@ export function AuthModal({ providers, hasHost, signupUrl, onSuccess, onClose }:
   };
 
   return (
-    <div class="hq-modal-backdrop" role="dialog" aria-modal="true" aria-label="Sign in with Hive">
+    <div
+      class="hq-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sign in with Hive"
+      onClick={(e) => {
+        // Backdrop-only dismissal: clicks inside the dialog bubble with a
+        // different target and must not close the modal.
+        if (e.target === e.currentTarget) closeAndAbort();
+      }}
+    >
       <div class="hq-modal">
         <header class="hq-header">
           <h3 class="hq-title">Sign in with Hive (Posting Key Only)</h3>
@@ -203,7 +232,7 @@ export function AuthModal({ providers, hasHost, signupUrl, onSuccess, onClose }:
           ) : null}
 
           {error ? (
-            <div class="hq-inline-error" role="alert">
+            <div class="hq-inline-error" role="alert" aria-live="polite">
               {error}
             </div>
           ) : null}

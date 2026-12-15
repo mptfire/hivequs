@@ -59,9 +59,15 @@ describe("C-2: rpc endpoint validation at config parse time", () => {
 });
 
 describe("PATCH-OPT-003: sanitizeSignupUrl", () => {
-  it("accepts https and http URLs", () => {
+  it("accepts https URLs", () => {
     expect(sanitizeSignupUrl("https://hive.io/join/")).toBe("https://hive.io/join/");
-    expect(sanitizeSignupUrl("http://example.com/signup")).toBe("http://example.com/signup");
+  });
+
+  it("rejects plain http except localhost/127.0.0.1 (v1.1.2 https-only)", () => {
+    expect(sanitizeSignupUrl("http://example.com/signup")).toBe("");
+    expect(sanitizeSignupUrl("HTTP://example.com/signup")).toBe("");
+    expect(sanitizeSignupUrl("http://localhost:3000/signup")).toBe("http://localhost:3000/signup");
+    expect(sanitizeSignupUrl("http://127.0.0.1:8080/")).toBe("http://127.0.0.1:8080/");
   });
 
   it.each([

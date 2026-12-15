@@ -20,7 +20,7 @@ Precedence: `<hive-qus>` element attributes → `<script data-hivequs>` `data-*`
 | `permlink-prefix` | string | `hq` | Deterministic permlink prefix |
 | `allow-http-canonical` | bool | `false` | Keep http:// in canonical URLs (local dev only) |
 | `has-host` | string | `wss://hive-auth.arcange.eu` | HiveAuth relay |
-| `signup-url` | string | `""` | Opt-in "Create an account" link shown in the sign-in modal. `https://`/`http://` only; omitted or invalid renders nothing |
+| `signup-url` | string | `""` | Opt-in "Create an account" link shown in the sign-in modal. **HTTPS only** (`http://` accepted solely for `localhost`/`127.0.0.1` dev); omitted or invalid renders nothing |
 
 ## CSS custom properties
 

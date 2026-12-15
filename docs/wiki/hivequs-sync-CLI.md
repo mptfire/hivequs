@@ -5,19 +5,30 @@ Node CLI built on `@hiveio/wax` + `@hiveio/beekeeper` (ephemeral in-memory walle
 ## Commands
 
 ```bash
+# hivequs is NOT published to npm - clone the release tag once:
+git clone https://github.com/mptfire/hivequs.git
+cd hivequs && git checkout v1.1.2 && npm ci
+
 # One-time yearly container (0.000 HBD payout enforced by default)
-npx hivequs-sync init-container \
+npm run sync -- init-container \
   --author myblog --site https://example.com \
   --community hive-123456 --shard 2026
 
 # Diff canonical URLs against the chain and anchor missing ones (3.5 s pacing)
-npx hivequs-sync sync \
+npm run sync -- sync \
   --author myblog --container hivequs-container-2026 \
   --source ./public/sitemap.xml --auto-rotate
 
 # Preview without broadcasting
-npx hivequs-sync sync ... --dry-run
+npm run sync -- sync ... --dry-run
 ```
+
+## deploy-sync shard override
+
+`scripts/deploy-sync.sh` resolves the container permlink with this precedence:
+positional argument 2 → `HIVEQUS_CONTAINER` env var → `hivequs-container-<UTC year>`.
+Set `HIVEQUS_CONTAINER` in CI so a deploy running across the Dec 31 → Jan 1
+UTC rollover keeps writing to the intended shard.
 
 ## Sources
 

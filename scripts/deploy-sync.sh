@@ -9,14 +9,20 @@
 #   HIVEQUS_POSTING_KEY   Posting WIF (Active/Owner keys abort with exit code 2)
 #   HIVEQUS_AUTHOR        Site owner's Hive account (e.g. myblog)
 #
+# Optional env:
+#   HIVEQUS_CONTAINER     Container permlink override (O-5). Precedence:
+#                         arg 2 -> HIVEQUS_CONTAINER -> hivequs-container-<UTC year>.
+#                         Set it in CI so a deploy spanning the Dec 31 -> Jan 1
+#                         UTC rollover keeps writing to the intended shard.
+#
 # Idempotent: already-anchored URLs are skipped by the chain diff.
 set -euo pipefail
 
 SITEMAP="${1:?usage: deploy-sync.sh <sitemap> [container-permlink] [extra args...]}"
 # A flag as the 2nd argument (e.g. --dry-run) must not be eaten as the container.
 case "${2:-}" in
-  --*) CONTAINER="hivequs-container-$(date -u +%Y)" ;;
-  *)   CONTAINER="${2:-hivequs-container-$(date -u +%Y)}" ;;
+  --*) CONTAINER="${HIVEQUS_CONTAINER:-hivequs-container-$(date -u +%Y)}" ;;
+  *)   CONTAINER="${2:-${HIVEQUS_CONTAINER:-hivequs-container-$(date -u +%Y)}}" ;;
 esac
 
 # Forward only the extra args (if any). The 1-arg case must shift the sitemap

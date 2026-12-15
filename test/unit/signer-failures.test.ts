@@ -249,4 +249,76 @@ describe("S-2: remaining confirmation gaps", () => {
       /did not confirm/i
     );
   });
+
+  it("Branch A fallback: signTx succeeds but RPC broadcast returns empty id -> S-2 rejection", async () => {
+    // requestBroadcast refuses raw broadcast (Fire-style), fallback signs via the
+    // wallet, then the site's own RPC broadcast must still satisfy the S-2
+    // non-empty-id rule before the result can count as posted.
+    window.fireHiveSigner = {
+      requestBroadcast(
+        _a: string,
+        _o: readonly unknown[],
+        _k: "Posting" | "posting",
+        cb?: CB
+      ): void {
+        cb?.({ success: false, message: 'Fire Hive Login does not support "broadcast".' });
+      },
+      async requestSignTx(
+        _a: string,
+        tx: Record<string, unknown>
+      ): Promise<{ success: boolean; result: Record<string, unknown> }> {
+        return { success: true, result: { ...tx, signatures: ["x"] } };
+      },
+    };
+
+    // rpc present but returns an empty id (node-side failure).
+    const rpc = {
+      getDynamicGlobalProperties: async () => ({
+        head_block_number: 1,
+        head_block_id: "0000000000000000000000000000000000000000",
+        time: "2026-12-15T12:00:00",
+      }),
+      broadcastSignedTransaction: async () => ({ id: "" }),
+    };
+    const adapter = getRegisteredSigners(rpc as never).find((p) => p.id === "fire-hive");
+    if (!adapter) throw new Error("fire-hive adapter not found");
+    await expect(adapter.broadcastPosting("alice", [SAMPLE_OP])).rejects.toThrow(
+      /broadcast returned no transaction id/
+    );
+  });
+
+  it("Branch A fallback surfaces wallet signTx denial instead of failing silently", async () => {
+    window.fireHiveSigner = {
+      requestBroadcast(
+        _a: string,
+        _o: readonly unknown[],
+        _k: "Posting" | "posting",
+        cb?: CB
+      ): void {
+        cb?.({ success: false, message: 'Fire Hive Login does not support "broadcast".' });
+      },
+      requestSignTx(
+        _a: string,
+        _tx: Record<string, unknown>,
+        _k: "Posting" | "posting",
+        cb?: CB
+      ): void {
+        cb?.({ success: false, message: "user denied the operation (denied)" });
+      },
+    };
+
+    const rpc = {
+      getDynamicGlobalProperties: async () => ({
+        head_block_number: 1,
+        head_block_id: "0000000000000000000000000000000000000000",
+        time: "2026-12-15T12:00:00",
+      }),
+      broadcastSignedTransaction: async () => ({ id: "never" }),
+    };
+    const adapter = getRegisteredSigners(rpc as never).find((p) => p.id === "fire-hive");
+    if (!adapter) throw new Error("fire-hive adapter not found");
+    await expect(adapter.broadcastPosting("alice", [SAMPLE_OP])).rejects.toThrow(
+      /cancelled in your wallet|user denied/i
+    );
+  });
 });

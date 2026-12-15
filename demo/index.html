@@ -14,7 +14,8 @@
     for (const key of [
       "author", "permlink", "canonical-url", "container-permlink", "community",
       "rpc", "avatars", "avatar-proxy", "enable-votes", "min-rep",
-      "sort", "theme", "lazy", "permlink-prefix", "allow-http-canonical",
+      "sort", "theme", "lazy", "permlink-prefix", "allow-http-canonical", "has-host",
+      "signup-url",
     ]) {
       const value = q.get(key);
       if (value !== null) el.setAttribute(key, value);

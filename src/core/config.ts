@@ -22,7 +22,20 @@ export function sanitizeSignupUrl(raw: string | null): string {
     if (code <= 0x1f || code === 0x7f) return "";
   }
   if (trimmed.startsWith("//")) return "";
-  return sanitizeHttpUrl(trimmed) ?? "";
+  const clean = sanitizeHttpUrl(trimmed);
+  if (!clean) return "";
+  // HTTPS-only for visitor onboarding (localhost exempt so local dev works):
+  // an owner typo must never send visitors to an unencrypted signup page.
+  try {
+    const parsed = new URL(clean);
+    const insecureLocal =
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      parsed.protocol === "http:";
+    if (parsed.protocol !== "https:" && !insecureLocal) return "";
+  } catch {
+    return "";
+  }
+  return clean;
 }
 
 export interface WidgetConfig {

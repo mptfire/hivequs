@@ -153,6 +153,18 @@ function extractSignature(resp: KeychainCallbackResponse): string {
   throw new Error("Wallet did not return a signature.");
 }
 
+/**
+ * True when a wallet rejected a method because it does not implement it
+ * (e.g. Fire Hive Login's Keychain-compatible shim answers a raw `broadcast`
+ * request with `Fire Hive Login does not support "broadcast".`). User denials
+ * and network failures do NOT match — those must surface, not trigger a
+ * fallback that re-prompts the wallet.
+ */
+function isUnsupportedMethodError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /does not support|unsupported/i.test(msg);
+}
+
 function extractTxId(resp: KeychainCallbackResponse): string {
   if (typeof resp.result === "string") return resp.result;
   if (resp.result && typeof resp.result === "object") {
@@ -255,28 +267,15 @@ function createBrowserAdapter(args: {
 
       const cleanUser = username.trim().replace(/^@/, "").toLowerCase();
 
-      if (typeof provider.requestBroadcast === "function") {
-        const requestBroadcast = provider.requestBroadcast;
-        const resp = await invokeHybridWalletCall((cb) =>
-          requestBroadcast.call(provider, cleanUser, operations, args.keyType, cb)
-        );
-        // S-1: an explicit success flag AND a non-empty transaction id are both
-        // required — a resolved-but-unconfirmed wallet reply must never look
-        // like a posted comment. (The success-flag check lives in
-        // invokeHybridWalletCall; this one catches {success:true} with a
-        // missing/empty tx id.)
-        const txId = extractTxId(resp);
-        if (txId.trim().length === 0) {
-          throw new Error("Wallet returned no transaction id.");
+      /**
+       * Sign-only path: the wallet signs a TAPOS-stamped transaction, this site
+       * broadcasts it through its own RPC client. Used directly by sign-only
+       * wallets and automatically when a wallet refuses raw `broadcast`.
+       */
+      const broadcastViaSignTx = async (): Promise<BroadcastResult> => {
+        if (typeof provider.requestSignTx !== "function" || !args.rpc) {
+          throw new Error(`${args.label} does not support Posting transaction broadcasts.`);
         }
-        return {
-          txId,
-          provider: args.id,
-        };
-      }
-
-      // Sign-only fallback (e.g. Fire Hive Key Signer exposing requestSignTx without built-in RPC).
-      if (typeof provider.requestSignTx === "function" && args.rpc) {
         const requestSignTx = provider.requestSignTx;
         const dgp = await args.rpc.getDynamicGlobalProperties();
         const { ref_block_num, ref_block_prefix } = computeTaposFromHeadBlock(
@@ -316,9 +315,40 @@ function createBrowserAdapter(args: {
           txId: broadcast.id,
           provider: args.id,
         };
+      };
+
+      if (typeof provider.requestBroadcast === "function") {
+        const requestBroadcast = provider.requestBroadcast;
+        let resp: KeychainCallbackResponse;
+        try {
+          resp = await invokeHybridWalletCall((cb) =>
+            requestBroadcast.call(provider, cleanUser, operations, args.keyType, cb)
+          );
+        } catch (err) {
+          // Branch A fallback: Keychain-wire wallets that refuse raw `broadcast`
+          // (e.g. Fire Hive Login) usually still sign transactions — sign with
+          // the wallet, broadcast through the site's own RPC. Anything else
+          // (user denial, RPC failure) surfaces unchanged.
+          if (!isUnsupportedMethodError(err)) throw err;
+          return broadcastViaSignTx();
+        }
+        // S-1: an explicit success flag AND a non-empty transaction id are both
+        // required — a resolved-but-unconfirmed wallet reply must never look
+        // like a posted comment. (The success-flag check lives in
+        // invokeHybridWalletCall; this one catches {success:true} with a
+        // missing/empty tx id.)
+        const txId = extractTxId(resp);
+        if (txId.trim().length === 0) {
+          throw new Error("Wallet returned no transaction id.");
+        }
+        return {
+          txId,
+          provider: args.id,
+        };
       }
 
-      throw new Error(`${args.label} does not support Posting transaction broadcasts.`);
+      // Sign-only wallets (e.g. Fire Hive Key Signer exposing requestSignTx without built-in RPC).
+      return broadcastViaSignTx();
     },
   };
 }
@@ -349,18 +379,21 @@ export function getRegisteredSigners(rpc?: HiveRpcClient): HiveSignerAdapter[] {
       keyType: "Posting",
       getProvider: () => (typeof window !== "undefined" ? window.hive_keychain : undefined),
       strictHexSignature: true,
+      ...(rpc ? { rpc } : {}),
     }),
     createBrowserAdapter({
       id: "peakvault",
       label: "Peak Vault",
       keyType: "posting",
       getProvider: () => (typeof window !== "undefined" ? window.peakvault : undefined),
+      ...(rpc ? { rpc } : {}),
     }),
     createBrowserAdapter({
       id: "uwp",
       label: "Hive Wallet (UWP)",
       keyType: "Posting",
       getProvider: () => (typeof window !== "undefined" ? window.hive : undefined),
+      ...(rpc ? { rpc } : {}),
     }),
   ];
 

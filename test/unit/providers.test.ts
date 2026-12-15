@@ -177,6 +177,114 @@ describe("browser signer adapters (B1 receiver binding & Fire Hive Key Signer co
     await expect(adapter.connect("alice")).rejects.toThrow(/130 lowercase hex characters/);
   });
 
+  it("falls back to sign-only requestSignTx when the wallet refuses raw broadcast (Fire Hive Login shim)", async () => {
+    // Replicates live staging QA: fire-hive-login claims window.hive_keychain,
+    // requestBroadcast is rejected with its verbatim unsupported message, while
+    // requestSignTx works (sign-only). The keychain adapter must recover.
+    class FireShimViaKeychain implements BrowserHiveProvider {
+      signCalls = 0;
+      broadcastCalls = 0;
+      requestBroadcast(
+        _account: string,
+        _operations: readonly HivePostingOperation[],
+        _keyType: "Posting" | "posting",
+        cb?: (res: { success: boolean; message?: string }) => void
+      ): void {
+        this.broadcastCalls += 1;
+        cb?.({ success: false, message: 'Fire Hive Login does not support "broadcast".' });
+      }
+      async requestSignTx(
+        _account: string,
+        tx: Record<string, unknown>,
+        _keyType: "Posting" | "posting"
+      ): Promise<{ success: boolean; result: Record<string, unknown> }> {
+        this.signCalls += 1;
+        return { success: true, result: { ...tx, signatures: [VALID_SIG_130] } };
+      }
+    }
+    const shim = new FireShimViaKeychain();
+    window.hive_keychain = shim;
+
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: {
+              head_block_number: 0x01234567,
+              head_block_id: "0123456778563412000000000000000000000000",
+              time: "2026-12-09T20:00:00",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 2,
+            result: { id: "tx-fallback-004", block_num: 19088745 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        )
+      );
+    const rpc = new HiveRpcClient({ endpoints: ["https://mock.rpc"], storage: null, fetchFn });
+
+    const adapter = must(getRegisteredSigners(rpc).find((p) => p.id === "keychain"), "keychain");
+    const res = await adapter.broadcastPosting("alice", [SAMPLE_REPLY_OP]);
+    expect(res).toEqual({ txId: "tx-fallback-004", provider: "keychain" });
+    expect(shim.broadcastCalls).toBe(1);
+    expect(shim.signCalls).toBe(1);
+  });
+
+  it("does NOT fall back when requestBroadcast fails for non-unsupported reasons (user denial)", async () => {
+    class DenyingShim implements BrowserHiveProvider {
+      signCalls = 0;
+      async requestBroadcast(
+        _account: string,
+        _operations: readonly HivePostingOperation[],
+        _keyType: "Posting" | "posting",
+        cb?: (res: { success: boolean; message?: string }) => void
+      ): Promise<void> {
+        cb?.({ success: false, message: "user denied the operation" });
+      }
+      async requestSignTx(): Promise<{ success: boolean; result: Record<string, unknown> }> {
+        this.signCalls += 1;
+        return { success: true, result: {} };
+      }
+    }
+    window.fireHiveSigner = new DenyingShim();
+
+    const adapter = must(getRegisteredSigners().find((p) => p.id === "fire-hive"), "fire-hive");
+    await expect(adapter.broadcastPosting("alice", [SAMPLE_REPLY_OP])).rejects.toThrow(
+      /user denied the operation/
+    );
+    expect((window.fireHiveSigner as unknown as { signCalls: number }).signCalls).toBe(0);
+  });
+
+  it("terminal error stays accurate when a broadcast-refusing wallet has no sign-only path (no rpc)", async () => {
+    class BroadcastRefuser implements BrowserHiveProvider {
+      async requestBroadcast(
+        _account: string,
+        _operations: readonly HivePostingOperation[],
+        _keyType: "Posting" | "posting",
+        cb?: (res: { success: boolean; message?: string }) => void
+      ): Promise<void> {
+        cb?.({ success: false, message: 'Wallet does not support "broadcast".' });
+      }
+    }
+    window.fireHiveSigner = new BroadcastRefuser();
+
+    // No rpc passed to getRegisteredSigners -> fallback cannot broadcast.
+    const adapter = must(getRegisteredSigners().find((p) => p.id === "fire-hive"), "fire-hive");
+    await expect(adapter.broadcastPosting("alice", [SAMPLE_REPLY_OP])).rejects.toThrow(
+      /does not support Posting transaction broadcasts/
+    );
+  });
+
   it("builds TaPoS header and broadcasts via RPC for sign-only requestSignTx providers", async () => {
     const signOnly = new SignOnlyFireHiveSigner();
     window.fireHiveSigner = signOnly;

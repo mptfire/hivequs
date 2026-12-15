@@ -6,6 +6,10 @@ Three deployment patterns, from zero-configuration to full community integration
 
 ---
 
+> The CLI is not on npm. Clone the release tag once:
+> `git clone https://github.com/mptfire/hivequs.git && cd hivequs && git checkout v1.1.2 && npm ci`,
+> then run `npm run sync -- …` from the repo.
+
 ## Use Case 1 — Plain Hive comments (no community)
 
 *The fastest path: deploy the site, use Hive purely as the comment backend.*
@@ -18,7 +22,7 @@ Three deployment patterns, from zero-configuration to full community integration
 ```
 
 ```bash
-npx hivequs-sync init-container --author myblog --site https://example.com/ --shard 2026
+npm run sync -- init-container --author myblog --site https://example.com/ --shard 2026
 ```
 
 - Container is a normal root post under `@myblog` (no community tag). Appears once per year in the blog feed.
@@ -42,7 +46,7 @@ npx hivequs-sync init-container --author myblog --site https://example.com/ --sh
 ```
 
 ```bash
-npx hivequs-sync init-container --author myblog --site https://example.com/ \
+npm run sync -- init-container --author myblog --site https://example.com/ \
   --community hive-123456 --shard 2026
 ```
 
